@@ -1,4 +1,5 @@
 import asyncio
+import threading
 from pathlib import Path
 
 import pytest
@@ -30,6 +31,19 @@ class FakeMapService:
 
     def stop(self) -> None:
         self.calls.append("stop")
+
+
+class SlowMapService(FakeMapService):
+    """ensure_running blocks while a gate is set up and not yet opened."""
+
+    def __init__(self) -> None:
+        super().__init__(clients=0)
+        self.gate: threading.Event | None = None
+
+    def ensure_running(self) -> MapStatus:
+        if self.gate is not None:
+            self.gate.wait(timeout=5)
+        return super().ensure_running()
 
 
 @pytest.fixture
@@ -84,6 +98,27 @@ async def test_clicking_map_when_a_board_is_open_notifies_instead(tmp_path: Path
         await settle(pilot)
         assert ("Map is already open in your browser", "information") in messages(pilot)
         assert opened == []
+
+
+async def test_a_second_click_while_the_first_is_handled_is_ignored(tmp_path: Path):
+    service, opened = SlowMapService(), []
+    async with make_app(tmp_path, service, opened).run_test() as pilot:
+        await settle(pilot)
+        service.gate = threading.Event()
+        button = pilot.app.query_one(f"#{MAP_BUTTON_ID}", Button)
+        await pilot.click(f"#{MAP_BUTTON_ID}")
+        # Wait out the button's own press animation, which swallows clicks within it.
+        await pilot.pause(button.active_effect_duration + 0.1)
+        await pilot.click(f"#{MAP_BUTTON_ID}")
+        await pilot.pause()
+        service.gate.set()
+        await settle(pilot)
+        assert opened == [MAP_URL]
+
+        await pilot.pause(button.active_effect_duration + 0.1)
+        await pilot.click(f"#{MAP_BUTTON_ID}")
+        await settle(pilot)
+        assert opened == [MAP_URL, MAP_URL]
 
 
 async def test_the_label_shows_a_dot_while_a_board_is_open(tmp_path: Path, fast_poll: None):

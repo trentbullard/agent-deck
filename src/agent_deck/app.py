@@ -18,6 +18,7 @@ REFRESH_BUTTON_ID = "refresh-tree"
 MAP_BUTTON_ID = "open-map"
 MAP_POLL_SECONDS = 2.0
 MAP_STATUS_GROUP = "map-status"
+MAP_OPEN_GROUP = "map-open"
 MAP_LABEL = "Map"
 MAP_OPEN_LABEL = "● Map"
 
@@ -91,7 +92,9 @@ class AgentDeckApp(App[None]):
         if self.map_service is None:
             self.notify("Map is not available in this session")
             return
-        self.run_worker(self.open_map_in_browser, thread=True, group="map-open")
+        if any(w.group == MAP_OPEN_GROUP and not w.is_finished for w in self.workers):
+            return  # the previous click is still starting the map; one browser tab is enough
+        self.run_worker(self.open_map_in_browser, thread=True, group=MAP_OPEN_GROUP)
 
     def open_map_in_browser(self) -> None:
         assert self.map_service is not None
