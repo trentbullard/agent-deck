@@ -1,0 +1,6 @@
+:host { display: block; padding: 16px; }
+.head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+h1 { font-size: 18px; margin: 0; }
+.muted { color: var(--muted); font-size: 12px; }
+.empty { color: var(--muted); text-align: center; margin-top: 48px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-items: start; }

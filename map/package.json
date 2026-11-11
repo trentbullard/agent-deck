@@ -1,8 +1,8 @@
 {
   "private": true,
-  "workspaces": ["server"],
+  "workspaces": ["server", "web"],
   "scripts": {
-    "build": "npm run build -w server",
-    "test": "npm test -w server"
+    "build": "npm run build -w server && npm run build -w web",
+    "test": "npm test -w server && npm test -w web -- --watch=false"
   }
 }

@@ -1,0 +1,18 @@
+<div class="card" [class.ended]="card().status === 'ended'">
+  <button type="button" class="head" [attr.aria-expanded]="open()" (click)="toggled.emit()">
+    <span [class]="'st ' + pill()"><span class="dot"></span>{{ label() }}</span>
+    <span class="name">{{ card().name }}</span>
+    @if (card().title) {
+      <span class="title">{{ card().title }}</span>
+    }
+    <span class="muted">{{ sub() }}</span>
+    <span class="count" [class.working]="card().workingAgents > 0">{{ open() ? '▾' : '▸' }} {{ counts() }}</span>
+  </button>
+  @if (open() && hasAgents()) {
+    <div class="agents">
+      @for (agent of card().agents; track agent.id) {
+        <app-agent-row [agent]="agent" [now]="now()" />
+      }
+    </div>
+  }
+</div>

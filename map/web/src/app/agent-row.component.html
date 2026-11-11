@@ -1,0 +1,11 @@
+<div class="node" [class.finished]="agent().status !== 'working'">
+  <div class="top">
+    <span [class]="'st ' + pill()"><span class="dot"></span>{{ label() }}</span>
+    <b>{{ agent().type }}</b>
+    <span class="desc">— {{ agent().description }}</span>
+    <span class="when">{{ when() }}</span>
+  </div>
+  @if (agent().lastAction !== null) {
+    <div class="out">{{ agent().lastAction }}</div>
+  }
+</div>
