@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from agent_deck.app import AgentDeckApp
+from agent_deck.map_service import MapService
 
 
 def resolve_root(argument: str | None) -> Path:
@@ -16,5 +17,5 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("root", nargs="?", help="directory to root the tree at (default: current)")
     arguments = parser.parse_args(argv)
-    AgentDeckApp(resolve_root(arguments.root)).run()
+    AgentDeckApp(resolve_root(arguments.root), map_service=MapService()).run()
     return 0
