@@ -15,7 +15,7 @@ export function sessionLabel(status: SessionStatus, raw: string | null): string 
     case 'oneshot-failed':
       return 'One-shot · Failed';
     case 'running-other':
-      return `Running · ${raw ?? 'other'}`;
+      return `Running · ${raw || 'other'}`;
   }
 }
 

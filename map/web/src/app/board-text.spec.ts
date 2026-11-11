@@ -23,6 +23,10 @@ describe('sessionLabel', () => {
     expect(sessionLabel('oneshot-failed', null)).toBe('One-shot · Failed');
     expect(sessionLabel('running-other', 'paused')).toBe('Running · paused');
   });
+  it('an empty or missing raw status reads as other', () => {
+    expect(sessionLabel('running-other', '')).toBe('Running · other');
+    expect(sessionLabel('running-other', null)).toBe('Running · other');
+  });
 });
 
 describe('agentLabel', () => {

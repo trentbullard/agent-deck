@@ -1,6 +1,6 @@
 <div class="card" [class.ended]="card().status === 'ended'">
   <button type="button" class="head" [attr.aria-expanded]="open()" (click)="toggled.emit()">
-    <span [class]="'st ' + pill()"><span class="dot"></span>{{ label() }}</span>
+    <span [class]="'st ' + pill()" [title]="card().rawStatus ?? ''"><span class="dot"></span>{{ label() }}</span>
     <span class="name">{{ card().name }}</span>
     @if (card().title) {
       <span class="title">{{ card().title }}</span>

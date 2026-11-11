@@ -94,6 +94,17 @@ describe('BoardComponent', () => {
     expect(text).toContain('Running · paused');
   });
 
+  it('the status pill carries the raw status as its title', () => {
+    const f = create(
+      boardOf(
+        session('x', { status: 'running-other', rawStatus: 'paused', agents: [] }),
+        session('y', { status: 'ended', rawStatus: null, agents: [] }),
+      ),
+    );
+    const pills = [...el(f).querySelectorAll('.st')] as HTMLElement[];
+    expect(pills.map((p) => p.getAttribute('title'))).toEqual(['paused', '']);
+  });
+
   describe('connection banner', () => {
     const BANNER = 'Disconnected — waiting for the deck…';
 
