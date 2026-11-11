@@ -1,10 +1,17 @@
 import os
 import subprocess
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
 
-from agent_deck.map_service import MapService, MapStatus, MapUnavailable
+from agent_deck.map_service import (
+    MapService,
+    MapStatus,
+    MapUnavailable,
+    fetch_status_over_http,
+)
 
 OURS = b'{"service":"agent-deck-map","clients":2}'
 NODE = "node.exe"
@@ -107,6 +114,32 @@ def test_status_is_none_when_the_fetch_raises(tmp_path: Path) -> None:
         raise OSError("boom")
 
     assert MapService(map_directory=tmp_path, fetch_status=broken).status() is None
+
+
+def test_the_status_call_sends_the_loopback_host_the_service_accepts() -> None:
+    hosts: list[str | None] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            hosts.append(self.headers.get("Host"))
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(OURS)
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        port = server.server_address[1]
+        assert fetch_status_over_http(f"http://127.0.0.1:{port}/") == OURS
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    assert hosts == [f"127.0.0.1:{port}"]
 
 
 def test_url_uses_loopback_and_port(tmp_path: Path) -> None:
