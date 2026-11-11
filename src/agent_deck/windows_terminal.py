@@ -84,6 +84,7 @@ class WindowsTerminalLauncher:
             self.run_command(build_one_shot_command(directory, run))
         except OSError:
             run.prompt_file.unlink(missing_ok=True)
+            run.record_file.unlink(missing_ok=True)
             raise
 
         return run

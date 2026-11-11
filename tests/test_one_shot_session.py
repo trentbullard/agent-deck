@@ -87,6 +87,19 @@ def test_launcher_removes_the_staged_prompt_when_the_launch_fails(project: Path,
     assert list((tmp_path / "runs").glob("*.prompt.txt")) == []
 
 
+def test_launcher_removes_the_run_record_when_the_launch_fails(project: Path, tmp_path: Path):
+    def wt_not_installed(command: Sequence[str]) -> None:
+        raise FileNotFoundError("wt")
+
+    launcher = WindowsTerminalLauncher(wt_not_installed, tmp_path / "runs", lambda: NOW)
+
+    with pytest.raises(FileNotFoundError):
+        launcher.start_one_shot_session(project, "secret prompt")
+
+    # A record left behind would show on the map as a failed one-shot that never ran.
+    assert list((tmp_path / "runs").glob("*.run.json")) == []
+
+
 async def open_prompt_screen(pilot, tree: WorkspaceDirectoryTree) -> None:
     tree.root.expand()
     await pilot.pause()
