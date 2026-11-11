@@ -1,3 +1,5 @@
+import json
+import uuid
 from datetime import datetime
 from pathlib import Path
 
@@ -10,6 +12,18 @@ from agent_deck.one_shot_run import (
 )
 
 STARTED_AT = datetime(2026, 11, 5, 14, 30, 15, 123456)
+SESSION_ID = "11111111-1111-1111-1111-111111111111"
+
+
+def make_run(base: str = "C:/runs", name: str = "a") -> OneShotRun:
+    return OneShotRun(
+        prompt_file=Path(f"{base}/{name}.prompt.txt"),
+        log_file=Path(f"{base}/{name}.log"),
+        session_id=SESSION_ID,
+        record_file=Path(f"{base}/{name}.run.json"),
+        pid_file=Path(f"{base}/{name}.pid"),
+        exit_file=Path(f"{base}/{name}.exit"),
+    )
 
 
 def test_quoting_wraps_a_value_in_single_quotes():
@@ -49,25 +63,62 @@ def test_unsafe_directory_name_characters_are_replaced_in_file_names(tmp_path: P
     assert run.log_file.name == "20261105-143015-123456-my_project__v2_.log"
 
 
-def test_script_reads_deletes_pipes_logs_and_reports_the_exit_code():
-    run = OneShotRun(prompt_file=Path("C:/runs/a.prompt.txt"), log_file=Path("C:/runs/a.log"))
+def test_staging_writes_a_run_record(tmp_path: Path):
+    run = stage_one_shot_run(
+        tmp_path / "alpha",
+        "hello",
+        tmp_path / "runs",
+        STARTED_AT,
+        new_session_id=lambda: SESSION_ID,
+    )
+
+    assert json.loads(run.record_file.read_text(encoding="utf-8")) == {
+        "sessionId": SESSION_ID,
+        "directory": str(tmp_path / "alpha"),
+        "startedAt": int(STARTED_AT.timestamp() * 1000),
+    }
+    assert run.session_id == SESSION_ID
+
+
+def test_staging_generates_a_session_id_by_default(tmp_path: Path):
+    run = stage_one_shot_run(tmp_path / "alpha", "hello", tmp_path / "runs", STARTED_AT)
+
+    assert str(uuid.UUID(run.session_id)) == run.session_id
+
+
+def test_run_files_share_the_stem(tmp_path: Path):
+    run = stage_one_shot_run(tmp_path / "alpha", "hello", tmp_path / "runs", STARTED_AT)
+
+    stem = "20261105-143015-123456-alpha"
+    assert run.record_file.name == f"{stem}.run.json"
+    assert run.pid_file.name == f"{stem}.pid"
+    assert run.exit_file.name == f"{stem}.exit"
+    assert run.log_file.name == f"{stem}.log"
+
+
+def test_script_tags_reads_deletes_pipes_logs_and_reports_the_exit_code():
+    run = make_run()
 
     script = build_one_shot_script(run)
 
     assert script == (
+        "Set-Content -LiteralPath 'C:\\runs\\a.pid' -Value $PID; "
         "$prompt = Get-Content -Raw -Encoding utf8 -LiteralPath 'C:\\runs\\a.prompt.txt'; "
         "Remove-Item -LiteralPath 'C:\\runs\\a.prompt.txt'; "
-        "$prompt | claude -p | Tee-Object -FilePath 'C:\\runs\\a.log'; "
-        "exit $LASTEXITCODE"
+        f"$prompt | claude -p --session-id '{SESSION_ID}' "
+        "| Tee-Object -FilePath 'C:\\runs\\a.log'; "
+        "$code = $LASTEXITCODE; "
+        "Set-Content -LiteralPath 'C:\\runs\\a.exit' -Value $code; "
+        "exit $code"
     )
 
 
 def test_script_quotes_paths_containing_single_quotes():
-    run = OneShotRun(prompt_file=Path("C:/o'brien/a.txt"), log_file=Path("C:/o'brien/a.log"))
+    script = build_one_shot_script(make_run("C:/o'brien"))
 
-    script = build_one_shot_script(run)
-
-    assert "'C:\\o''brien\\a.txt'" in script
+    assert "'C:\\o''brien\\a.prompt.txt'" in script
+    assert "'C:\\o''brien\\a.pid'" in script
+    assert "'C:\\o''brien\\a.exit'" in script
 
 
 def test_default_runs_directory_lives_under_local_app_data(monkeypatch, tmp_path: Path):
