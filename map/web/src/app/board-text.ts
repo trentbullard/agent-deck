@@ -1,5 +1,22 @@
 import { AgentStatus, SessionCard, SessionStatus } from '../../../shared/board';
 
+/** Every session status, in the order the status filters list them. */
+export const SESSION_STATUSES: readonly SessionStatus[] = [
+  'working', 'waiting', 'ended', 'oneshot-running', 'oneshot-finished', 'oneshot-failed',
+  'running-other',
+];
+
+/** The pill style class (see styles.css) for each session status. */
+export const SESSION_PILL: Record<SessionStatus, string> = {
+  working: 'busy',
+  waiting: 'idle',
+  ended: 'resum',
+  'oneshot-running': 'busy',
+  'oneshot-finished': 'done',
+  'oneshot-failed': 'stop',
+  'running-other': 'other',
+};
+
 export function sessionLabel(status: SessionStatus, raw: string | null): string {
   switch (status) {
     case 'working':

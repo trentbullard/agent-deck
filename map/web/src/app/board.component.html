@@ -8,14 +8,38 @@
 @if (loaded() && sessions().length === 0) {
   <p class="empty">Nothing ran in the last 24 hours.</p>
 } @else {
-  <div class="grid" [class.faded]="disconnected()">
-    @for (card of sessions(); track card.id) {
-      <app-session-card
-        [card]="card"
-        [open]="expanded().has(card.id)"
-        [now]="now()"
-        (toggled)="toggle(card.id)"
-      />
-    }
-  </div>
+  @if (sessions().length > 0) {
+    <div class="filters" role="group" aria-label="Show sessions by status">
+      @for (f of filters(); track f.status) {
+        <button
+          type="button"
+          [class]="'st chip ' + f.pill"
+          [class.off]="!f.shown"
+          [class.none]="f.count === 0"
+          [attr.aria-pressed]="f.shown"
+          [title]="(f.shown ? 'Hide ' : 'Show ') + f.label + ' sessions'"
+          (click)="toggleStatus(f.status)"
+        >
+          <span class="dot"></span><span class="label">{{ f.label }}</span><span class="n">{{ f.count }}</span>
+        </button>
+      }
+      @if (hidden().size > 0) {
+        <button type="button" class="reset" (click)="showAll()">Show all</button>
+      }
+    </div>
+  }
+  @if (sessions().length > 0 && visible().length === 0) {
+    <p class="empty">Every session is hidden by the status filters.</p>
+  } @else {
+    <div class="grid" [class.faded]="disconnected()">
+      @for (card of visible(); track card.id) {
+        <app-session-card
+          [card]="card"
+          [open]="expanded().has(card.id)"
+          [now]="now()"
+          (toggled)="toggle(card.id)"
+        />
+      }
+    </div>
+  }
 }

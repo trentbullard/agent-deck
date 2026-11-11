@@ -5,4 +5,12 @@ h1 { font-size: 18px; margin: 0; }
 .empty { color: var(--muted); text-align: center; margin-top: 48px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-items: start; }
 .grid.faded { opacity: .5; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 14px; }
+.chip { font-family: inherit; border: 1px solid transparent; cursor: pointer; }
+.chip:focus-visible, .reset:focus-visible { outline: 2px solid var(--work); outline-offset: 2px; }
+.chip .n { font-weight: 400; opacity: .8; }
+.chip.none { opacity: .5; }
+.chip.off { --c: var(--muted); background: transparent; border: 1px dashed var(--border); opacity: .7; }
+.chip.off .label { text-decoration: line-through; }
+.reset { font: inherit; font-size: 12px; background: none; border: none; padding: 2px 4px; color: var(--work); cursor: pointer; text-decoration: underline; }
 .banner { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--stop); font-size: 13px; font-weight: 600; }

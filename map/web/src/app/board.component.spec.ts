@@ -89,7 +89,7 @@ describe('BoardComponent', () => {
         session('x', { status: 'running-other', rawStatus: 'paused', agents: [] }),
       ),
     );
-    const text = el(f).textContent ?? '';
+    const text = el(f).querySelector('.grid')?.textContent ?? '';
     for (const [, label] of cases) expect(text).toContain(label);
     expect(text).toContain('Running · paused');
   });
@@ -101,8 +101,109 @@ describe('BoardComponent', () => {
         session('y', { status: 'ended', rawStatus: null, agents: [] }),
       ),
     );
-    const pills = [...el(f).querySelectorAll('.st')] as HTMLElement[];
+    const pills = [...el(f).querySelectorAll('app-session-card .st')] as HTMLElement[];
     expect(pills.map((p) => p.getAttribute('title'))).toEqual(['paused', '']);
+  });
+
+  describe('status filters', () => {
+    const KEY = 'agent-deck-map.hidden-statuses';
+    const LABELS = [
+      'Working', 'Waiting on you', 'Ended · resumable', 'One-shot · Running',
+      'One-shot · Finished', 'One-shot · Failed', 'Running · other',
+    ];
+    const chips = (f: { nativeElement: unknown }) =>
+      [...el(f).querySelectorAll('.filters button[aria-pressed]')] as HTMLButtonElement[];
+    const chip = (f: { nativeElement: unknown }, label: string) =>
+      chips(f).find((b) => b.querySelector('.label')?.textContent?.trim() === label)!;
+    const shown = (f: { nativeElement: unknown }) =>
+      [...el(f).querySelectorAll('app-session-card .name')].map((n) => n.textContent?.trim());
+    async function click(f: { whenStable(): Promise<unknown>; detectChanges(): void }, b: HTMLElement) {
+      b.click();
+      await f.whenStable();
+      f.detectChanges();
+    }
+    const mixed = () =>
+      boardOf(
+        session('1', { status: 'working' }),
+        session('2', { status: 'waiting' }),
+        session('3', { status: 'ended' }),
+        session('4', { status: 'working' }),
+      );
+
+    beforeEach(() => localStorage.clear());
+    afterEach(() => localStorage.clear());
+
+    it('offers every status with its session count, all shown at first', () => {
+      const f = create(mixed());
+      const all = chips(f);
+      expect(all.map((b) => b.querySelector('.label')?.textContent?.trim())).toEqual(LABELS);
+      expect(all.map((b) => b.querySelector('.n')?.textContent?.trim())).toEqual(
+        ['2', '1', '1', '0', '0', '0', '0'],
+      );
+      expect(all.map((b) => b.getAttribute('aria-pressed'))).toEqual(LABELS.map(() => 'true'));
+      expect(shown(f)).toEqual(['name-1', 'name-2', 'name-3', 'name-4']);
+    });
+
+    it('clicking a status hides its sessions, clicking it again shows them', async () => {
+      const f = create(mixed());
+      await click(f, chip(f, 'Working'));
+      expect(shown(f)).toEqual(['name-2', 'name-3']);
+      expect(chip(f, 'Working').getAttribute('aria-pressed')).toBe('false');
+      expect(chip(f, 'Waiting on you').getAttribute('aria-pressed')).toBe('true');
+      await click(f, chip(f, 'Working'));
+      expect(shown(f)).toEqual(['name-1', 'name-2', 'name-3', 'name-4']);
+      expect(chip(f, 'Working').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('a session that moves into a hidden status leaves the board', async () => {
+      const f = create(mixed());
+      await click(f, chip(f, 'Ended · resumable'));
+      board.set(boardOf(
+        session('1', { status: 'ended' }),
+        session('2', { status: 'waiting' }),
+        session('3', { status: 'working' }),
+      ));
+      await f.whenStable();
+      f.detectChanges();
+      expect(shown(f)).toEqual(['name-2', 'name-3']);
+    });
+
+    it('hidden statuses are remembered across a reload', async () => {
+      const first = create(mixed());
+      await click(first, chip(first, 'Ended · resumable'));
+      TestBed.resetTestingModule();
+      const f = create(mixed());
+      expect(shown(f)).toEqual(['name-1', 'name-2', 'name-4']);
+      expect(chip(f, 'Ended · resumable').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('an unreadable saved setting shows everything', () => {
+      localStorage.setItem(KEY, '{not json');
+      const f = create(mixed());
+      expect(shown(f)).toEqual(['name-1', 'name-2', 'name-3', 'name-4']);
+    });
+
+    it('when every session is hidden it says so, and Show all brings them back', async () => {
+      const f = create(boardOf(session('1', { status: 'waiting' })));
+      expect(el(f).querySelector('.filters .reset')).toBeNull();
+      await click(f, chip(f, 'Waiting on you'));
+      expect(shown(f)).toEqual([]);
+      expect(el(f).textContent).toContain('Every session is hidden by the status filters.');
+      expect(el(f).textContent).not.toContain('Nothing ran in the last 24 hours.');
+      await click(f, el(f).querySelector('.filters .reset') as HTMLElement);
+      expect(shown(f)).toEqual(['name-1']);
+      expect(el(f).querySelector('.filters .reset')).toBeNull();
+    });
+
+    it('there are no filters before a board arrives', () => {
+      const f = create(null);
+      expect(el(f).querySelector('.filters')).toBeNull();
+    });
+
+    it('an empty board has no filters', () => {
+      const f = create(boardOf());
+      expect(el(f).querySelector('.filters')).toBeNull();
+    });
   });
 
   describe('connection banner', () => {

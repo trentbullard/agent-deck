@@ -1,17 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { SessionCard, SessionStatus } from '../../../shared/board';
-import { agentCountText, relativeTime, sessionLabel } from './board-text';
+import { SessionCard } from '../../../shared/board';
+import { SESSION_PILL, agentCountText, relativeTime, sessionLabel } from './board-text';
 import { AgentRowComponent } from './agent-row.component';
-
-const PILL: Record<SessionStatus, string> = {
-  working: 'busy',
-  waiting: 'idle',
-  ended: 'resum',
-  'oneshot-running': 'busy',
-  'oneshot-finished': 'done',
-  'oneshot-failed': 'stop',
-  'running-other': 'other',
-};
 
 @Component({
   selector: 'app-session-card',
@@ -27,7 +17,7 @@ export class SessionCardComponent {
   readonly toggled = output<void>();
 
   protected readonly label = computed(() => sessionLabel(this.card().status, this.card().rawStatus));
-  protected readonly pill = computed(() => PILL[this.card().status]);
+  protected readonly pill = computed(() => SESSION_PILL[this.card().status]);
   protected readonly counts = computed(() => agentCountText(this.card()));
   protected readonly hasAgents = computed(() => this.card().agents.length > 0);
   protected readonly sub = computed(() => {
