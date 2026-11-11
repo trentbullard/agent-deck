@@ -230,7 +230,8 @@ function readClean(file: string): string | null {
   }
 }
 
-export function readOneShots(runsDir: string, isAlive: IsAlive): OneShotRecord[] {
+/** Records started before sinceMs are skipped before their .pid/.exit files are read. */
+export function readOneShots(runsDir: string, isAlive: IsAlive, sinceMs = -Infinity): OneShotRecord[] {
   const result: OneShotRecord[] = [];
   for (const file of listDir(runsDir)) {
     if (!file.endsWith('.run.json')) continue;
@@ -240,6 +241,7 @@ export function readOneShots(runsDir: string, isAlive: IsAlive): OneShotRecord[]
     const sessionId = str(data.sessionId);
     const directory = str(data.directory);
     if (sessionId === null || directory === null || typeof data.startedAt !== 'number') continue;
+    if (data.startedAt < sinceMs) continue;
     const exit = readClean(path.join(runsDir, `${stem}.exit`));
     let state: OneShotState;
     if (exit !== null) {

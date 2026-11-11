@@ -208,6 +208,19 @@ describe('readOneShots', () => {
     });
   });
 
+  it('records started before the cutoff are skipped without reading their pid or exit', () => {
+    write('runs/old.run.json', JSON.stringify({ sessionId: 'old', directory: 'C:\w', startedAt: 6 }));
+    write('runs/old.exit', '0');
+    run('new');
+    write('runs/new.pid', '10');
+    const read = vi.spyOn(fs, 'readFileSync');
+    const records = readOneShots(path.join(root, 'runs'), (pid) => pid === 10, 7);
+    expect(records.map((r) => [r.sessionId, r.state])).toEqual([['new', 'running']]);
+    const files = read.mock.calls.map(([f]) => path.basename(String(f)));
+    expect(files).not.toContain('old.exit');
+    expect(files).not.toContain('old.pid');
+  });
+
   it('missing runs dir gives an empty list', () => {
     expect(readOneShots(path.join(root, 'nope'), () => true)).toEqual([]);
   });

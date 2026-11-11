@@ -57,7 +57,7 @@ async function main(): Promise<void> {
         running: readRunningSessions(claudeHome, defaultIsAlive),
         transcripts: transcripts.scan(now - WINDOW_MS),
         lastPrompts: readLastPrompts(claudeHome),
-        oneShots: readOneShots(runsDir, defaultIsAlive),
+        oneShots: readOneShots(runsDir, defaultIsAlive, now - WINDOW_MS),
       }));
     } catch (err) {
       console.error(`agent-deck-map: tick failed: ${(err as Error).message}`);
