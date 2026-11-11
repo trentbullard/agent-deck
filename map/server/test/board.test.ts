@@ -107,6 +107,18 @@ describe('buildBoard', () => {
     expect(board.sessions[0].title).toBe('UAT AI symptoms');
   });
 
+  it('a live (resumed) one-shot uses the registry status, not its record', () => {
+    const board = buildBoard(inputs({
+      running: [running('a', { status: 'busy' }), running('b', { status: 'idle' })],
+      transcripts: [transcript('a'), transcript('b'), transcript('c')],
+      oneShots: [oneShot('a', 'finished'), oneShot('b', 'failed'), oneShot('c', 'finished')],
+    }));
+    const by = new Map(board.sessions.map((s) => [s.id, s.status]));
+    expect(by.get('a')).toBe('working');
+    expect(by.get('b')).toBe('waiting');
+    expect(by.get('c')).toBe('oneshot-finished');
+  });
+
   it('folder falls back to one-shot directory, then unknown', () => {
     const viaOneShot = buildBoard(inputs({
       transcripts: [transcript('a', { cwd: null })], oneShots: [oneShot('a', 'finished')],

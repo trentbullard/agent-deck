@@ -20,8 +20,8 @@ export interface BoardInputs {
 const NOT_RUNNING: ReadonlySet<SessionStatus> = new Set(['ended', 'oneshot-finished', 'oneshot-failed']);
 
 function sessionStatus(running: RunningSession | undefined, oneShot: OneShotRecord | undefined): SessionStatus {
-  if (oneShot) return `oneshot-${oneShot.state}`;
-  if (!running) return 'ended';
+  if (!running) return oneShot ? `oneshot-${oneShot.state}` : 'ended';
+  // A live one-shot was resumed interactively: the registry knows best.
   if (running.status === 'busy' || running.status === 'shell') return 'working';
   if (running.status === 'idle') return 'waiting';
   return 'running-other';
