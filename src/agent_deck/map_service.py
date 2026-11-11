@@ -81,6 +81,7 @@ class MapService:
         find_node: Callable[[], str | None] = lambda: shutil.which("node"),
         sleep: Callable[[float], None] = time.sleep,
         owner_pid: Callable[[], int] = os.getpid,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.port = port
         self.map_directory = map_directory
@@ -89,6 +90,7 @@ class MapService:
         self.find_node = find_node
         self.sleep = sleep
         self.owner_pid = owner_pid
+        self.clock = clock
         self.url = f"http://127.0.0.1:{port}/"
         self._process: subprocess.Popen[bytes] | None = None
         self._lock = threading.Lock()
@@ -125,15 +127,14 @@ class MapService:
             return self._wait_for(process)
 
     def _wait_for(self, process: "subprocess.Popen[bytes]") -> MapStatus:
-        waited = 0.0
+        deadline = self.clock() + START_WAIT_SECONDS
         while True:
             current = self.status()
             if current is not None:
                 return current
-            if process.poll() is not None or waited >= START_WAIT_SECONDS:
+            if process.poll() is not None or self.clock() >= deadline:
                 break
             self.sleep(POLL_INTERVAL_SECONDS)
-            waited += POLL_INTERVAL_SECONDS
         self._terminate(process)
         self._process = None
         raise MapUnavailable(f"The map service did not start (port {self.port} may be in use)")

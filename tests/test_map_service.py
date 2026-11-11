@@ -42,15 +42,21 @@ class Harness:
         self.commands: list[list[str]] = []
         self.processes: list[FakeProcess] = []
         self.sleeps: list[float] = []
+        self.now = 100.0
         self.start_exited = False
         self.service = MapService(
             map_directory=directory,
             fetch_status=self.fetch,
             start_process=self.start,  # type: ignore[arg-type]
             find_node=lambda: node,
-            sleep=self.sleeps.append,
+            sleep=self.sleep,
             owner_pid=lambda: 4242,
+            clock=lambda: self.now,
         )
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
 
     def fetch(self, url: str) -> bytes | None:
         if self.replies:
@@ -173,6 +179,27 @@ def test_a_busy_port_is_reported(tmp_path: Path) -> None:
 
     assert harness.processes[0].terminated == 1
     assert sum(harness.sleeps) == pytest.approx(5, abs=0.2)
+
+
+def test_the_start_wait_ends_at_a_wall_clock_deadline(tmp_path: Path) -> None:
+    build(tmp_path)
+    harness = Harness(tmp_path, [None])
+    fetches: list[float] = []
+
+    def slow_fetch(url: str) -> bytes | None:
+        fetches.append(harness.now)
+        harness.now += 0.5
+        return None
+
+    harness.service.fetch_status = slow_fetch
+
+    with pytest.raises(MapUnavailable, match="may be in use"):
+        harness.service.ensure_running()
+
+    # Summing only the 0.1 s sleeps would wait 25 s of fetch time longer (51 fetches).
+    assert harness.now - fetches[0] < 5.0 + 1.5
+    assert len(fetches) < 12
+    assert harness.processes[0].terminated == 1
 
 
 def test_an_early_exit_stops_the_wait(tmp_path: Path) -> None:
