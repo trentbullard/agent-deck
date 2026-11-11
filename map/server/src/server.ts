@@ -43,7 +43,14 @@ function serveStatic(staticDir: string, rawUrl: string, res: http.ServerResponse
     return notFound(res, 'Map page not built yet. Run "npm run build -w web" in map/.');
   }
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream' });
-  fs.createReadStream(file).pipe(res);
+  fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
+}
+
+/** Only our own loopback origin may talk to us; anything else is DNS rebinding. */
+function isAllowedHost(host: string | undefined, port: number): boolean {
+  if (host === undefined) return false;
+  const lower = host.toLowerCase();
+  return lower === `127.0.0.1:${port}` || lower === `localhost:${port}`;
 }
 
 // generatedAt changes every tick; compare everything else so idle boards are not re-sent.
@@ -57,6 +64,10 @@ export function startServer(opts: { port: number; staticDir: string }): Promise<
   const frame = (board: Board): string => `data: ${JSON.stringify(board)}\n\n`;
 
   const server = http.createServer((req, res) => {
+    if (!isAllowedHost(req.headers.host, (server.address() as AddressInfo).port)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Forbidden');
+      return;
+    }
     const pathname = (req.url ?? '/').split('?')[0];
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405).end();
@@ -69,6 +80,10 @@ export function startServer(opts: { port: number; staticDir: string }): Promise<
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
       res.end(JSON.stringify(latest ?? { generatedAt: 0, sessions: [] }));
     } else if (pathname === '/api/events') {
+      if (req.method !== 'GET') {
+        res.writeHead(405, { Allow: 'GET' }).end();
+        return;
+      }
       res.writeHead(200, {
         'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive',
       });

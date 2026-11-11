@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Readable } from 'node:stream';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Board } from '../../shared/board';
 import { MapServer, startServer } from '../src/server';
 
@@ -45,6 +46,21 @@ function openEvents(url: string): Promise<{ frames: string[]; close: () => void 
   });
 }
 
+function request(
+  url: string, opts: { host?: string; method?: string } = {},
+): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const headers = opts.host === undefined ? {} : { Host: opts.host };
+    const req = http.request(url, { method: opts.method ?? 'GET', headers }, (res) => {
+      let body = '';
+      res.on('data', (c) => { body += c; });
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
 async function until(cond: () => boolean): Promise<void> {
   for (let i = 0; i < 200 && !cond(); i++) await new Promise((r) => setTimeout(r, 10));
   expect(cond()).toBe(true);
@@ -60,6 +76,7 @@ describe('map server', () => {
     server = await startServer({ port: 0, staticDir: dir });
   });
   afterEach(async () => {
+    vi.restoreAllMocks();
     await server.close();
     fs.rmSync(dir, { recursive: true, force: true });
   });
@@ -115,5 +132,52 @@ describe('map server', () => {
     } finally {
       await other.close();
     }
+  });
+
+  it('refuses a foreign Host header on every path', async () => {
+    const port = server.address().port;
+    for (const p of ['/api/board', '/api/events', '/', '/api/status']) {
+      const res = await request(`${server.url}${p}`, { host: `evil.example:${port}` });
+      expect(res.status, p).toBe(403);
+      expect(res.body, p).toBe('Forbidden');
+    }
+    expect(server.clients()).toBe(0);
+  });
+
+  it('refuses a loopback Host header with the wrong port or no port', async () => {
+    const port = server.address().port;
+    expect((await request(`${server.url}/api/status`, { host: `127.0.0.1:${port + 1}` })).status)
+      .toBe(403);
+    expect((await request(`${server.url}/api/status`, { host: '127.0.0.1' })).status).toBe(403);
+    expect((await request(`${server.url}/api/status`, { host: `localhost.evil:${port}` })).status)
+      .toBe(403);
+  });
+
+  it('accepts 127.0.0.1 and localhost Host headers on the bound port', async () => {
+    const port = server.address().port;
+    for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, `LocalHost:${port}`]) {
+      expect((await request(`${server.url}/api/board`, { host })).status, host).toBe(200);
+      expect((await request(`${server.url}/`, { host })).body, host).toBe('<h1>board</h1>');
+    }
+    const events = await new Promise<number>((resolve, reject) => {
+      const req = http.get(`${server.url}/api/events`, { headers: { Host: `localhost:${port}` } },
+        (res) => { resolve(res.statusCode ?? 0); req.destroy(); });
+      req.on('error', (e) => { if ((e as NodeJS.ErrnoException).code !== 'ECONNRESET') reject(e); });
+    });
+    expect(events).toBe(200);
+  });
+
+  it('HEAD /api/events is refused and does not register a client', async () => {
+    const res = await request(`${server.url}/api/events`, { method: 'HEAD' });
+    expect(res.status).toBe(405);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(server.clients()).toBe(0);
+  });
+
+  it('a static file read error destroys the response instead of crashing', async () => {
+    vi.spyOn(fs, 'createReadStream').mockImplementation((() => new Readable({
+      read() { this.destroy(new Error('EBUSY')); },
+    })) as unknown as typeof fs.createReadStream);
+    await expect(getJson(`${server.url}/`)).rejects.toThrow();
   });
 });
