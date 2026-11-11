@@ -24,11 +24,13 @@ function boardOf(...sessions: SessionCard[]): Board {
 
 describe('BoardComponent', () => {
   let board: WritableSignal<Board | null>;
+  let connected: WritableSignal<boolean>;
 
-  function create(initial: Board | null) {
+  function create(initial: Board | null, live = true) {
     board = signal(initial);
+    connected = signal(live);
     TestBed.configureTestingModule({
-      providers: [{ provide: BoardService, useValue: { board } }],
+      providers: [{ provide: BoardService, useValue: { board, connected } }],
     });
     const fixture = TestBed.createComponent(BoardComponent);
     fixture.detectChanges();
@@ -90,5 +92,42 @@ describe('BoardComponent', () => {
     const text = el(f).textContent ?? '';
     for (const [, label] of cases) expect(text).toContain(label);
     expect(text).toContain('Running · paused');
+  });
+
+  describe('connection banner', () => {
+    const BANNER = 'Disconnected — waiting for the deck…';
+
+    it('is absent while connected', () => {
+      const f = create(boardOf(session('1')));
+      expect(el(f).textContent).not.toContain(BANNER);
+      expect(el(f).querySelector('.grid')!.classList).not.toContain('faded');
+    });
+
+    it('is absent before any board has been shown', () => {
+      const f = create(null, false);
+      expect(el(f).textContent).not.toContain(BANNER);
+    });
+
+    it('appears above a faded grid when the connection drops', async () => {
+      const f = create(boardOf(session('1')));
+      connected.set(false);
+      await f.whenStable();
+      f.detectChanges();
+      const banner = el(f).querySelector('.banner') as HTMLElement;
+      expect(banner.textContent?.trim()).toBe(BANNER);
+      const grid = el(f).querySelector('.grid') as HTMLElement;
+      expect(grid.classList).toContain('faded');
+      expect(banner.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('goes away when the connection comes back', async () => {
+      const f = create(boardOf(session('1')), false);
+      expect(el(f).textContent).toContain(BANNER);
+      connected.set(true);
+      await f.whenStable();
+      f.detectChanges();
+      expect(el(f).textContent).not.toContain(BANNER);
+      expect(el(f).querySelector('.grid')!.classList).not.toContain('faded');
+    });
   });
 });

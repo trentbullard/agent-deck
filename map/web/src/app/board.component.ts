@@ -13,6 +13,7 @@ export class BoardComponent {
   private readonly service = inject(BoardService);
   protected readonly sessions = computed(() => this.service.board()?.sessions ?? []);
   protected readonly loaded = computed(() => this.service.board() !== null);
+  protected readonly disconnected = computed(() => this.loaded() && !this.service.connected());
   protected readonly expanded = signal<ReadonlySet<string>>(new Set());
   protected readonly now = signal(Date.now());
 

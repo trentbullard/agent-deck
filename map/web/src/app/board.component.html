@@ -2,10 +2,13 @@
   <h1>Agent Deck · Map</h1>
   <span class="muted">last 24 h</span>
 </header>
+@if (disconnected()) {
+  <p class="banner" role="status">Disconnected — waiting for the deck…</p>
+}
 @if (loaded() && sessions().length === 0) {
   <p class="empty">Nothing ran in the last 24 hours.</p>
 } @else {
-  <div class="grid">
+  <div class="grid" [class.faded]="disconnected()">
     @for (card of sessions(); track card.id) {
       <app-session-card
         [card]="card"
