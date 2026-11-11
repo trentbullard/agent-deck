@@ -60,11 +60,12 @@ export function startServer(opts: { port: number; staticDir: string }): Promise<
   let latest: Board | null = null;
   let latestKey = '';
   const sse = new Set<http.ServerResponse>();
+  let boundPort = -1; // set once listening; until then no Host matches
 
   const frame = (board: Board): string => `data: ${JSON.stringify(board)}\n\n`;
 
   const server = http.createServer((req, res) => {
-    if (!isAllowedHost(req.headers.host, (server.address() as AddressInfo).port)) {
+    if (!isAllowedHost(req.headers.host, boundPort)) {
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Forbidden');
       return;
     }
@@ -107,6 +108,7 @@ export function startServer(opts: { port: number; staticDir: string }): Promise<
     server.listen(opts.port, '127.0.0.1', () => {
       server.off('error', reject);
       const address = (): AddressInfo => server.address() as AddressInfo;
+      boundPort = address().port;
       resolve({
         url: `http://127.0.0.1:${address().port}`,
         clients: () => sse.size,
