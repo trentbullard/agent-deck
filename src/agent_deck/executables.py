@@ -1,0 +1,2 @@
+SHELL_EXECUTABLE = "pwsh"
+CLAUDE_EXECUTABLE = "claude"
