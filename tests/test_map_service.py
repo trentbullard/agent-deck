@@ -225,3 +225,27 @@ def test_stop_is_a_no_op_for_an_exited_process(tmp_path: Path) -> None:
     harness.service.stop()
 
     assert harness.processes[0].terminated == 0
+
+
+def test_ensure_running_after_stop_never_starts_a_process(tmp_path: Path) -> None:
+    build(tmp_path)
+    harness = Harness(tmp_path, [None, OURS])
+    harness.service.stop()
+
+    with pytest.raises(MapUnavailable, match="The deck is closing"):
+        harness.service.ensure_running()
+
+    assert harness.commands == []
+
+
+def test_stop_still_terminates_a_process_started_before_it(tmp_path: Path) -> None:
+    build(tmp_path)
+    harness = Harness(tmp_path, [None, OURS])
+    harness.service.ensure_running()
+
+    harness.service.stop()
+
+    assert harness.processes[0].terminated == 1
+    with pytest.raises(MapUnavailable, match="The deck is closing"):
+        harness.service.ensure_running()
+    assert len(harness.commands) == 1

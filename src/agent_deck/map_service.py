@@ -89,6 +89,7 @@ class MapService:
         self.url = f"http://127.0.0.1:{port}/"
         self._process: subprocess.Popen[bytes] | None = None
         self._lock = threading.Lock()
+        self._closed = False
 
     def status(self) -> MapStatus | None:
         try:
@@ -98,6 +99,8 @@ class MapService:
 
     def ensure_running(self) -> MapStatus:
         with self._lock:
+            if self._closed:
+                raise MapUnavailable("The deck is closing")
             current = self.status()
             if current is not None:
                 return current
@@ -131,6 +134,7 @@ class MapService:
 
     def stop(self) -> None:
         with self._lock:
+            self._closed = True
             process, self._process = self._process, None
             if process is not None:
                 self._terminate(process)
