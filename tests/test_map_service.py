@@ -1,3 +1,4 @@
+import os
 import subprocess
 from pathlib import Path
 
@@ -48,6 +49,7 @@ class Harness:
             start_process=self.start,  # type: ignore[arg-type]
             find_node=lambda: node,
             sleep=self.sleeps.append,
+            owner_pid=lambda: 4242,
         )
 
     def fetch(self, url: str) -> bytes | None:
@@ -134,8 +136,29 @@ def test_ensure_running_starts_node_and_waits_for_it(tmp_path: Path) -> None:
     harness = Harness(tmp_path, [None, None, None, OURS])
 
     assert harness.service.ensure_running() == MapStatus(clients=2)
-    assert harness.commands == [[NODE, str(main_js), "--port", "47717"]]
+    assert harness.commands == [[NODE, str(main_js), "--port", "47717", "--owner-pid", "4242"]]
     assert harness.sleeps == [0.1, 0.1]
+
+
+def test_the_owner_pid_defaults_to_this_process(tmp_path: Path) -> None:
+    main_js = build(tmp_path)
+    commands: list[list[str]] = []
+
+    def start(command: list[str]) -> FakeProcess:
+        commands.append(command)
+        return FakeProcess()
+
+    replies: list[bytes | None] = [None, OURS]
+    service = MapService(
+        map_directory=tmp_path,
+        fetch_status=lambda url: replies.pop(0),
+        start_process=start,  # type: ignore[arg-type]
+        find_node=lambda: NODE,
+        sleep=lambda seconds: None,
+    )
+    service.ensure_running()
+
+    assert commands == [[NODE, str(main_js), "--port", "47717", "--owner-pid", str(os.getpid())]]
 
 
 def test_a_busy_port_is_reported(tmp_path: Path) -> None:

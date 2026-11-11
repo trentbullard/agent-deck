@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import threading
@@ -79,6 +80,7 @@ class MapService:
         start_process: StartProcess = start_without_console,
         find_node: Callable[[], str | None] = lambda: shutil.which("node"),
         sleep: Callable[[float], None] = time.sleep,
+        owner_pid: Callable[[], int] = os.getpid,
     ) -> None:
         self.port = port
         self.map_directory = map_directory
@@ -86,6 +88,7 @@ class MapService:
         self.start_process = start_process
         self.find_node = find_node
         self.sleep = sleep
+        self.owner_pid = owner_pid
         self.url = f"http://127.0.0.1:{port}/"
         self._process: subprocess.Popen[bytes] | None = None
         self._lock = threading.Lock()
@@ -114,7 +117,10 @@ class MapService:
                     "The map is not built. Run: cd map && npm install && npm run build"
                 )
 
-            process = self.start_process([node, str(main_js), "--port", str(self.port)])
+            # The service watches our pid and exits with us, even if the window is just closed.
+            process = self.start_process(
+                [node, str(main_js), "--port", str(self.port), "--owner-pid", str(self.owner_pid())]
+            )
             self._process = process
             return self._wait_for(process)
 

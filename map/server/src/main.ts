@@ -1,6 +1,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import { buildBoard, WINDOW_MS } from './board';
+import { parseOwnerPid, shouldExit } from './owner';
 import { startServer } from './server';
 import {
   defaultIsAlive, readLastPrompts, readOneShots, readRunningSessions, TranscriptIndex,
@@ -19,6 +20,14 @@ async function main(): Promise<void> {
   const runsDir = arg('runs-dir')
     ?? path.join(process.env.LOCALAPPDATA ?? os.tmpdir(), 'agent-deck', 'runs');
   const staticDir = path.resolve(__dirname, '../../../../web/dist/web/browser');
+  let ownerPid: number | null;
+  try {
+    ownerPid = parseOwnerPid(process.argv);
+  } catch (err) {
+    console.error(`agent-deck-map: ${(err as Error).message}`);
+    process.exit(1);
+  }
+  if (shouldExit(ownerPid, defaultIsAlive)) process.exit(0);
 
   let server;
   try {
@@ -32,7 +41,15 @@ async function main(): Promise<void> {
   }
 
   const transcripts = new TranscriptIndex(claudeHome);
+  let exiting = false;
   const tick = (): void => {
+    if (exiting) return;
+    if (shouldExit(ownerPid, defaultIsAlive)) {
+      exiting = true;
+      console.log(`agent-deck-map: owner ${ownerPid} has exited; stopping`);
+      void server.close().finally(() => process.exit(0));
+      return;
+    }
     try {
       const now = Date.now();
       server.publish(buildBoard({
