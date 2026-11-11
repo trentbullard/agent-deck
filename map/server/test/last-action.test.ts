@@ -5,7 +5,7 @@ describe('describeToolUse', () => {
   test('Bash shows the command', () =>
     expect(describeToolUse('Bash', { command: 'npm test', description: 'x' })).toBe('$ npm test'));
   test('file tools show the path', () => {
-    expect(describeToolUse('Read', { file_path: 'C:\a\b.ts' })).toBe('Read C:\a\b.ts');
+    expect(describeToolUse('Read', { file_path: 'C:\\a\\b.ts' })).toBe('Read C:\\a\\b.ts');
     expect(describeToolUse('Edit', { file_path: 'b.ts' })).toBe('Edit b.ts');
     expect(describeToolUse('Write', { file_path: 'b.ts' })).toBe('Write b.ts');
   });
