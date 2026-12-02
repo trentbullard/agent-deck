@@ -128,6 +128,21 @@ describe('buildBoard', () => {
     expect(none.sessions[0].folder).toBe('unknown');
   });
 
+  it('directory carries the full working directory, preferring the live session', () => {
+    const live = buildBoard(inputs({
+      running: [running('a', { cwd: 'C:\\w\\live' })], transcripts: [transcript('a')],
+    }));
+    expect(live.sessions[0].directory).toBe('C:\\w\\live');
+    const ended = buildBoard(inputs({ transcripts: [transcript('b')] }));
+    expect(ended.sessions[0].directory).toBe('C:\\w\\alpha');
+    const viaOneShot = buildBoard(inputs({
+      transcripts: [transcript('c', { cwd: null })], oneShots: [oneShot('c', 'finished')],
+    }));
+    expect(viaOneShot.sessions[0].directory).toBe('C:\\w\\beta');
+    const none = buildBoard(inputs({ transcripts: [transcript('d', { cwd: null })] }));
+    expect(none.sessions[0].directory).toBeNull();
+  });
+
   it('agent statuses', () => {
     const agents = [
       agent('fin', { finished: true }),

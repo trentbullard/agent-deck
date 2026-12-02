@@ -8,6 +8,15 @@
     <span class="muted">{{ sub() }}</span>
     <span class="count" [class.working]="card().workingAgents > 0">{{ open() ? '▾' : '▸' }} {{ counts() }}</span>
   </button>
+  <details class="resume">
+    <summary>Resume info</summary>
+    <dl>
+      <dt>Session ID</dt>
+      <dd>{{ card().id }}</dd>
+      <dt>Directory</dt>
+      <dd>{{ card().directory ?? 'unknown' }}</dd>
+    </dl>
+  </details>
   @if (open() && hasAgents()) {
     <div class="agents">
       @for (agent of card().agents; track agent.id) {

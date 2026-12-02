@@ -9,7 +9,7 @@ const NOW = 1_800_000_000_000;
 function session(id: string, over: Partial<SessionCard> = {}): SessionCard {
   return {
     id, name: `name-${id}`, title: null, folder: 'proj', status: 'working', rawStatus: null,
-    entrypoint: null, lastPromptAt: NOW - 60_000, lastActivityAt: NOW, workingAgents: 1,
+    directory: 'C:\\w\\proj', entrypoint: null, lastPromptAt: NOW - 60_000, lastActivityAt: NOW, workingAgents: 1,
     agents: [{
       id: `${id}-a`, type: 'Explore', description: 'Look around', status: 'working',
       lastAction: 'first action', lastActivityAt: NOW - 120_000,
@@ -67,6 +67,26 @@ describe('BoardComponent', () => {
     expect(el(f).querySelectorAll('app-agent-row').length).toBe(1);
     expect(el(f).textContent).toContain('second action');
     expect(el(f).textContent).not.toContain('first action');
+  });
+
+  it('resume info is collapsed and holds the session id and directory', async () => {
+    const f = create(boardOf(session('abc-123')));
+    const info = el(f).querySelector('app-session-card details.resume') as HTMLDetailsElement;
+    expect(info.open).toBe(false);
+    expect(info.querySelector('summary')?.textContent).toContain('Resume info');
+    const values = [...info.querySelectorAll('dd')].map((d) => d.textContent?.trim());
+    expect(values).toEqual(['abc-123', 'C:\\w\\proj']);
+    info.querySelector('summary')!.click();
+    await f.whenStable();
+    f.detectChanges();
+    expect(info.open).toBe(true);
+    expect(el(f).querySelectorAll('app-agent-row').length).toBe(0);
+  });
+
+  it('resume info says when the directory is unknown', () => {
+    const f = create(boardOf(session('1', { directory: null })));
+    const values = [...el(f).querySelectorAll('details.resume dd')].map((d) => d.textContent?.trim());
+    expect(values).toEqual(['1', 'unknown']);
   });
 
   it('empty board shows the empty-state text', () => {

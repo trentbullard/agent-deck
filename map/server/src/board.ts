@@ -80,6 +80,7 @@ export function buildBoard(inputs: BoardInputs): Board {
       name,
       title: aiTitle === name ? null : aiTitle,
       folder,
+      directory: cwd,
       status,
       rawStatus: live ? live.status : null,
       entrypoint: live?.entrypoint ?? summary?.entrypoint ?? null,

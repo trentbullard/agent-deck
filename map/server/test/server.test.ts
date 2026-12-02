@@ -11,7 +11,7 @@ const board = (n: number, generatedAt = 1): Board => ({
   generatedAt,
   sessions: [{
     id: `s${n}`, name: `n${n}`, title: null, folder: 'f', status: 'working', rawStatus: 'busy',
-    entrypoint: null, lastPromptAt: null, lastActivityAt: 1, workingAgents: 0, agents: [],
+    directory: 'C:\\w\\f', entrypoint: null, lastPromptAt: null, lastActivityAt: 1, workingAgents: 0, agents: [],
   }],
 });
 

@@ -8,7 +8,7 @@ function card(agents: Partial<AgentRow>[]): SessionCard {
   }));
   return {
     id: 's', name: 'n', title: null, folder: 'f', status: 'working', rawStatus: null,
-    entrypoint: null, lastPromptAt: null, lastActivityAt: 0,
+    directory: 'C:\\w\\f', entrypoint: null, lastPromptAt: null, lastActivityAt: 0,
     workingAgents: rows.filter((r) => r.status === 'working').length, agents: rows,
   };
 }
