@@ -9,6 +9,7 @@ from agent_deck.session_action import SessionAction
 from agent_deck.windows_terminal import (
     WINDOW_NAME,
     WindowsTerminalLauncher,
+    WindowsTerminalNotFound,
     build_persistent_session_command,
 )
 
@@ -96,3 +97,57 @@ async def test_missing_windows_terminal_is_reported_instead_of_crashing(tmp_path
         await pilot.pause()
 
         assert app.is_running
+
+
+def wt_missing_from_path(command: Sequence[str]) -> None:
+    """Fail the way CreateProcess does when wt cannot be found on PATH."""
+    raise FileNotFoundError(2, "The system cannot find the file specified")
+
+
+def test_missing_wt_that_is_installed_says_its_folder_is_not_on_path(tmp_path: Path):
+    (tmp_path / "wt.exe").touch()
+    launcher = WindowsTerminalLauncher(wt_missing_from_path, windows_apps_directory=tmp_path)
+
+    with pytest.raises(WindowsTerminalNotFound) as caught:
+        launcher.start_persistent_session(PROJECT)
+
+    message = str(caught.value)
+    assert str(tmp_path / "wt.exe") in message
+    assert "not on PATH" in message
+
+
+def test_missing_wt_that_is_not_installed_says_to_install_windows_terminal(tmp_path: Path):
+    launcher = WindowsTerminalLauncher(wt_missing_from_path, windows_apps_directory=tmp_path)
+
+    with pytest.raises(WindowsTerminalNotFound) as caught:
+        launcher.start_persistent_session(PROJECT)
+
+    assert "not installed" in str(caught.value)
+
+
+def test_missing_wt_is_still_a_file_not_found_error():
+    assert issubclass(WindowsTerminalNotFound, FileNotFoundError)
+
+
+def test_missing_wt_is_explained_for_one_shot_runs_too(tmp_path: Path):
+    launcher = WindowsTerminalLauncher(
+        wt_missing_from_path, tmp_path / "runs", windows_apps_directory=tmp_path
+    )
+
+    with pytest.raises(WindowsTerminalNotFound):
+        launcher.start_one_shot_session(tmp_path, "hello")
+
+
+async def test_missing_wt_toast_explains_the_path_problem(tmp_path: Path):
+    (tmp_path / "wt.exe").touch()
+    launcher = WindowsTerminalLauncher(wt_missing_from_path, windows_apps_directory=tmp_path)
+    app = AgentDeckApp(tmp_path, launcher)
+    async with app.run_test(size=(40, 30)) as pilot:
+        app.handle_session_action(tmp_path, SessionAction.START_SESSION)
+        await pilot.pause()
+
+        messages = [notification.message for notification in app._notifications]
+
+    assert len(messages) == 1
+    assert messages[0].startswith("Could not open Windows Terminal: ")
+    assert "not on PATH" in messages[0]
